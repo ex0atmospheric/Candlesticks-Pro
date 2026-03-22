@@ -17,8 +17,8 @@ class APIService: ObservableObject {
     @Published var isBrokerLoading = false
     @Published var etradeAuthURL: String?
 
-    private(set) var brokerSessionId: String?
-    private(set) var connectedBroker: String?
+    @Published private(set) var brokerSessionId: String?
+    @Published private(set) var connectedBroker: String?
 
     // MARK: - Analysis
 

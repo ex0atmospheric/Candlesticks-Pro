@@ -50,7 +50,7 @@ struct PreferencesView: View {
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12, design: .monospaced))
                         .frame(width: 80)
-                        .onChange(of: defaultTicker) { defaultTicker = $0.uppercased() }
+                        .onChange(of: defaultTicker) { _, newValue in defaultTicker = newValue.uppercased() }
                 }
 
                 HStack {

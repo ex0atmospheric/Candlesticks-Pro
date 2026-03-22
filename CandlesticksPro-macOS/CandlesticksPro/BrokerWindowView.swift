@@ -5,7 +5,7 @@ import SwiftUI
 struct BrokerWindowView: View {
     @EnvironmentObject var api: APIService
     @AppStorage("serverURL") private var serverURL = "http://localhost:5000"
-    @State private var selectedTab = 0
+    @State private var selectedTab: Int? = 0
 
     var body: some View {
         NavigationView {
@@ -26,7 +26,7 @@ struct BrokerWindowView: View {
 
             // Content
             Group {
-                switch selectedTab {
+                switch selectedTab ?? 0 {
                 case 0: BrokerConnectView(serverURL: serverURL)
                 case 1: BrokerAccountView(serverURL: serverURL)
                 case 2: BrokerPositionsView(serverURL: serverURL)
@@ -38,7 +38,7 @@ struct BrokerWindowView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onReceive(NotificationCenter.default.publisher(for: .openBroker)) { _ in
-            selectedTab = 0
+            selectedTab = 0 as Int?
         }
         .onReceive(NotificationCenter.default.publisher(for: .refreshBrokerAccount)) { _ in
             Task {

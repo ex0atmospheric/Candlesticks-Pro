@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AppCommands: Commands {
-    let api: APIService
+    @ObservedObject var api: APIService
 
     var body: some Commands {
         // ── File ─────────────────────────────────────────────────────
@@ -48,10 +48,6 @@ struct AppCommands: Commands {
                 }
             }
 
-            Divider()
-
-            Text("Status: \(api.isBrokerConnected ? "Connected — \(api.connectedBroker?.uppercased() ?? "")" : "Not connected")")
-                .foregroundColor(api.isBrokerConnected ? .green : .secondary)
         }
     }
 }

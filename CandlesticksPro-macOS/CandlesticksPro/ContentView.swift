@@ -16,6 +16,7 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             // ── Left sidebar (hidden — reserved for watchlist in future) ──
             EmptyView()
+                .navigationSplitViewColumnWidth(min: 0, ideal: 0, max: 0)
         } detail: {
             HSplitView {
                 // ── Chart area ────────────────────────────────────────
@@ -42,7 +43,6 @@ struct ContentView: View {
                 }
             }
         }
-        .navigationSplitViewColumnWidth(ideal: 0, max: 0)
         .toolbar {
             mainToolbar
         }
@@ -97,7 +97,7 @@ struct ContentView: View {
         ToolbarItem(placement: .primaryAction) {
             Button(action: refresh) {
                 Label(api.isLoading ? "Loading..." : "Analyze",
-                      systemImage: api.isLoading ? "arrow.trianglehead.2.clockwise" : "magnifyingglass")
+                      systemImage: api.isLoading ? "arrow.2.clockwise" : "magnifyingglass")
             }
             .disabled(api.isLoading)
             .keyboardShortcut("r", modifiers: .command)
