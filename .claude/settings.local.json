@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip install:*)",
+      "Bash(python app.py)",
+      "Bash(python3 app.py)",
+      "Bash(curl -s \"http://localhost:5000/api/analyze?ticker=QQQ&interval=1d\")",
+      "Bash(python3 -m json.tool)",
+      "Bash(kill 7227)",
+      "Bash(xcodebuild -project CandlestickTrader.xcodeproj -scheme CandlestickTrader -destination 'platform=iOS Simulator,name=iPhone 16' -configuration Debug build)",
+      "Bash(xcodebuild -project CandlestickTrader.xcodeproj -scheme CandlestickTrader -destination 'platform=iOS Simulator,id=4F1627AC-0277-49BF-980F-5E22603FDF21' -configuration Debug build)",
+      "mcp__filesystem__list_directory",
+      "mcp__filesystem__read_text_file",
+      "mcp__filesystem__directory_tree"
+    ]
+  }
+}

@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QQQ Candlestick Trading Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a2332;
+            --border: #2a3a4e;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --text-dim: #64748b;
+            --green: #22c55e;
+            --green-dim: #166534;
+            --red: #ef4444;
+            --red-dim: #991b1b;
+            --blue: #3b82f6;
+            --cyan: #06b6d4;
+            --yellow: #eab308;
+            --purple: #a855f7;
+            --orange: #f97316;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--cyan);
+            letter-spacing: 1px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .controls label {
+            font-size: 12px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .controls select, .controls input, .controls button {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 13px;
+        }
+
+        .controls button {
+            background: var(--blue);
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        .controls button:hover { background: #2563eb; }
+        .controls button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .controls button.active {
+            background: var(--cyan);
+            color: var(--bg-primary);
+        }
+
+        .price-banner {
+            background: var(--bg-secondary);
+            padding: 16px 24px;
+            display: flex;
+            align-items: baseline;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .price-banner .ticker { font-size: 24px; font-weight: 700; }
+        .price-banner .price { font-size: 28px; font-weight: 700; }
+        .price-banner .change { font-size: 16px; font-weight: 600; }
+        .price-banner .ohlv {
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-left: auto;
+        }
+        .price-banner .ohlv span { margin: 0 8px; }
+
+        .positive { color: var(--green); }
+        .negative { color: var(--red); }
+        .neutral-color { color: var(--yellow); }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 0;
+            min-height: calc(100vh - 130px);
+        }
+
+        @media (max-width: 1100px) {
+            .main-grid { grid-template-columns: 1fr; }
+        }
+
+        .chart-area {
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        #chart-container {
+            flex: 1;
+            min-height: 400px;
+            position: relative;
+        }
+
+        .sub-charts {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            border-top: 1px solid var(--border);
+        }
+
+        .sub-chart {
+            height: 120px;
+            border-right: 1px solid var(--border);
+            position: relative;
+        }
+
+        .sub-chart-label {
+            position: absolute;
+            top: 4px;
+            left: 8px;
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            z-index: 10;
+        }
+
+        .sidebar {
+            background: var(--bg-secondary);
+            overflow-y: auto;
+            max-height: calc(100vh - 130px);
+        }
+
+        .panel {
+            border-bottom: 1px solid var(--border);
+            padding: 16px;
+        }
+
+        .panel-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        /* Decision card */
+        .decision-card {
+            background: var(--bg-card);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .decision-action {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            padding: 8px 16px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-bottom: 12px;
+        }
+
+        .decision-action.STRONG_BUY { background: var(--green); color: #000; }
+        .decision-action.BUY { color: var(--green); border: 2px solid var(--green); }
+        .decision-action.HOLD { color: var(--yellow); border: 2px solid var(--yellow); }
+        .decision-action.SELL { color: var(--red); border: 2px solid var(--red); }
+        .decision-action.STRONG_SELL { background: var(--red); color: #fff; }
+
+        .decision-meta {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 12px;
+            text-align: left;
+        }
+
+        .decision-meta .dm-item {
+            font-size: 12px;
+        }
+
+        .dm-label { color: var(--text-dim); }
+        .dm-value { font-weight: 600; }
+
+        .confidence-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--bg-primary);
+            border-radius: 3px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+
+        /* Pattern and signal lists */
+        .pattern-item, .signal-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+        }
+
+        .pattern-item:last-child, .signal-item:last-child { border-bottom: none; }
+
+        .pattern-name, .signal-name { font-weight: 600; flex: 1; }
+
+        .signal-badge {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .signal-badge.bullish { background: var(--green-dim); color: var(--green); }
+        .signal-badge.bearish { background: var(--red-dim); color: var(--red); }
+        .signal-badge.neutral, .signal-badge.slightly_bullish, .signal-badge.slightly_bearish {
+            background: #422006; color: var(--yellow);
+        }
+        .signal-badge.confirming { background: #164e63; color: var(--cyan); }
+        .signal-badge.weak { background: #1e293b; color: var(--text-dim); }
+
+        .strength-stars { color: var(--yellow); font-size: 12px; margin: 0 8px; }
+
+        .signal-desc {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        /* Key levels */
+        .level-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 12px;
+        }
+
+        .level-row:last-child { border-bottom: none; }
+        .level-label { color: var(--text-secondary); }
+        .level-price { font-weight: 600; }
+
+        /* Reasoning */
+        .reasoning-list {
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .reasoning-list li {
+            margin-bottom: 4px;
+            list-style: none;
+            padding-left: 16px;
+            position: relative;
+        }
+
+        .reasoning-list li::before {
+            content: ">";
+            position: absolute;
+            left: 0;
+            color: var(--cyan);
+            font-weight: 700;
+        }
+
+        /* Loading */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-dim);
+            font-size: 14px;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-top-color: var(--cyan);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .disclaimer {
+            background: var(--red-dim);
+            color: var(--red);
+            font-size: 10px;
+            padding: 8px 12px;
+            text-align: center;
+            letter-spacing: 0.5px;
+        }
+
+        /* Interval buttons */
+        .interval-btns {
+            display: flex;
+            gap: 4px;
+        }
+
+        .interval-btns button {
+            padding: 6px 10px;
+            font-size: 11px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+
+        .interval-btns button.active {
+            background: var(--cyan);
+            color: var(--bg-primary);
+            border-color: var(--cyan);
+        }
+
+        .error-msg {
+            color: var(--red);
+            padding: 20px;
+            text-align: center;
+        }
+
+        .volatility-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            padding: 4px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>QQQ CANDLESTICK ANALYZER</h1>
+        <div class="controls">
+            <label>Ticker</label>
+            <input type="text" id="ticker-input" value="QQQ" style="width: 80px; text-transform: uppercase;">
+            <label>Interval</label>
+            <div class="interval-btns" id="interval-btns">
+                <button data-interval="5m">5m</button>
+                <button data-interval="15m">15m</button>
+                <button data-interval="1h">1H</button>
+                <button data-interval="1d" class="active">1D</button>
+                <button data-interval="1wk">1W</button>
+                <button data-interval="1mo">1M</button>
+            </div>
+            <button id="refresh-btn" onclick="fetchData()">ANALYZE</button>
+        </div>
+    </div>
+
+    <div class="price-banner" id="price-banner">
+        <span class="ticker" id="banner-ticker">QQQ</span>
+        <span class="price" id="banner-price">--</span>
+        <span class="change" id="banner-change">--</span>
+        <span class="ohlv" id="banner-ohlv"></span>
+    </div>
+
+    <div class="main-grid">
+        <div class="chart-area">
+            <div id="chart-container">
+                <div class="loading"><div class="spinner"></div>Loading chart data...</div>
+            </div>
+            <div class="sub-charts">
+                <div class="sub-chart" id="rsi-chart">
+                    <div class="sub-chart-label">RSI (14)</div>
+                </div>
+                <div class="sub-chart" id="macd-chart">
+                    <div class="sub-chart-label">MACD</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar" id="sidebar">
+            <!-- Decision -->
+            <div class="panel">
+                <div class="panel-title">Trading Decision</div>
+                <div class="decision-card" id="decision-card">
+                    <div class="loading"><div class="spinner"></div></div>
+                </div>
+            </div>
+
+            <!-- Patterns -->
+            <div class="panel">
+                <div class="panel-title">Candlestick Patterns</div>
+                <div id="patterns-list">
+                    <span style="color: var(--text-dim); font-size: 12px;">Waiting for data...</span>
+                </div>
+            </div>
+
+            <!-- Indicator Signals -->
+            <div class="panel">
+                <div class="panel-title">Indicator Signals</div>
+                <div id="signals-list"></div>
+            </div>
+
+            <!-- Key Levels -->
+            <div class="panel">
+                <div class="panel-title">Key Technical Levels</div>
+                <div id="levels-list"></div>
+            </div>
+
+            <!-- Volatility -->
+            <div class="panel">
+                <div class="panel-title">Volatility</div>
+                <div id="volatility-info"></div>
+            </div>
+
+            <!-- Reasoning -->
+            <div class="panel">
+                <div class="panel-title">Decision Reasoning</div>
+                <ol class="reasoning-list" id="reasoning-list"></ol>
+            </div>
+        </div>
+    </div>
+
+    <div class="disclaimer">
+        DISCLAIMER: This is for educational/research purposes only. NOT financial advice. Trade at your own risk. Past performance does not guarantee future results.
+    </div>
+
+<script>
+let mainChart, candleSeries, volumeSeries;
+let rsiChart, rsiSeries;
+let macdChart, macdLineSeries, macdSignalSeries, macdHistSeries;
+let overlaySeriesMap = {};
+let currentInterval = '1d';
+
+// Interval button handling
+document.querySelectorAll('#interval-btns button').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('#interval-btns button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentInterval = btn.dataset.interval;
+        fetchData();
+    });
+});
+
+document.getElementById('ticker-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') fetchData();
+});
+
+function parseTime(isoStr) {
+    // lightweight-charts expects seconds timestamp for time
+    return Math.floor(new Date(isoStr).getTime() / 1000);
+}
+
+function initCharts() {
+    const container = document.getElementById('chart-container');
+    container.innerHTML = '';
+
+    mainChart = LightweightCharts.createChart(container, {
+        width: container.clientWidth,
+        height: container.clientHeight,
+        layout: {
+            background: { type: 'solid', color: '#0a0e17' },
+            textColor: '#64748b',
+            fontFamily: "'SF Mono', 'Fira Code', monospace",
+        },
+        grid: {
+            vertLines: { color: '#1a2332' },
+            horzLines: { color: '#1a2332' },
+        },
+        crosshair: { mode: 0 },
+        rightPriceScale: { borderColor: '#2a3a4e' },
+        timeScale: { borderColor: '#2a3a4e', timeVisible: true },
+    });
+
+    candleSeries = mainChart.addCandlestickSeries({
+        upColor: '#22c55e',
+        downColor: '#ef4444',
+        borderUpColor: '#22c55e',
+        borderDownColor: '#ef4444',
+        wickUpColor: '#22c55e',
+        wickDownColor: '#ef4444',
+    });
+
+    volumeSeries = mainChart.addHistogramSeries({
+        priceFormat: { type: 'volume' },
+        priceScaleId: 'volume',
+    });
+
+    mainChart.priceScale('volume').applyOptions({
+        scaleMargins: { top: 0.85, bottom: 0 },
+    });
+
+    // RSI chart
+    const rsiContainer = document.getElementById('rsi-chart');
+    rsiChart = LightweightCharts.createChart(rsiContainer, {
+        width: rsiContainer.clientWidth,
+        height: 120,
+        layout: {
+            background: { type: 'solid', color: '#0a0e17' },
+            textColor: '#64748b',
+            fontFamily: "'SF Mono', monospace",
+            fontSize: 10,
+        },
+        grid: { vertLines: { color: '#1a2332' }, horzLines: { color: '#1a2332' } },
+        rightPriceScale: { borderColor: '#2a3a4e' },
+        timeScale: { visible: false },
+    });
+
+    rsiSeries = rsiChart.addLineSeries({ color: '#a855f7', lineWidth: 1.5 });
+
+    // MACD chart
+    const macdContainer = document.getElementById('macd-chart');
+    macdChart = LightweightCharts.createChart(macdContainer, {
+        width: macdContainer.clientWidth,
+        height: 120,
+        layout: {
+            background: { type: 'solid', color: '#0a0e17' },
+            textColor: '#64748b',
+            fontFamily: "'SF Mono', monospace",
+            fontSize: 10,
+        },
+        grid: { vertLines: { color: '#1a2332' }, horzLines: { color: '#1a2332' } },
+        rightPriceScale: { borderColor: '#2a3a4e' },
+        timeScale: { visible: false },
+    });
+
+    macdLineSeries = macdChart.addLineSeries({ color: '#3b82f6', lineWidth: 1.5 });
+    macdSignalSeries = macdChart.addLineSeries({ color: '#f97316', lineWidth: 1.5 });
+    macdHistSeries = macdChart.addHistogramSeries({
+        priceFormat: { type: 'price' },
+    });
+
+    // Resize handler
+    const ro = new ResizeObserver(() => {
+        mainChart.applyOptions({ width: container.clientWidth, height: container.clientHeight });
+        rsiChart.applyOptions({ width: rsiContainer.clientWidth });
+        macdChart.applyOptions({ width: macdContainer.clientWidth });
+    });
+    ro.observe(container);
+    ro.observe(rsiContainer);
+    ro.observe(macdContainer);
+}
+
+const OVERLAY_COLORS = {
+    SMA_20: '#eab308',
+    SMA_50: '#a855f7',
+    SMA_200: '#f97316',
+    EMA_9: '#06b6d4',
+    EMA_21: '#3b82f6',
+    BB_Upper: '#64748b',
+    BB_Middle: '#64748b',
+    BB_Lower: '#64748b',
+};
+
+async function fetchData() {
+    const ticker = document.getElementById('ticker-input').value.toUpperCase().trim() || 'QQQ';
+    const btn = document.getElementById('refresh-btn');
+    btn.disabled = true;
+    btn.textContent = 'LOADING...';
+
+    try {
+        const resp = await fetch(`/api/analyze?ticker=${ticker}&interval=${currentInterval}`);
+        if (!resp.ok) {
+            const err = await resp.json();
+            throw new Error(err.error || 'Request failed');
+        }
+        const data = await resp.json();
+        renderAll(data);
+    } catch (e) {
+        document.getElementById('chart-container').innerHTML =
+            `<div class="error-msg">Error: ${e.message}</div>`;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'ANALYZE';
+    }
+}
+
+function renderAll(data) {
+    // Price banner
+    const d = data.latest;
+    const isPos = d.change >= 0;
+    document.getElementById('banner-ticker').textContent = data.ticker;
+    const priceEl = document.getElementById('banner-price');
+    priceEl.textContent = `$${d.close.toFixed(2)}`;
+    priceEl.className = 'price ' + (isPos ? 'positive' : 'negative');
+
+    const changeEl = document.getElementById('banner-change');
+    changeEl.textContent = `${isPos ? '+' : ''}$${d.change.toFixed(2)} (${isPos ? '+' : ''}${d.change_pct.toFixed(2)}%)`;
+    changeEl.className = 'change ' + (isPos ? 'positive' : 'negative');
+
+    document.getElementById('banner-ohlv').innerHTML =
+        `<span>O: $${d.open.toFixed(2)}</span><span>H: $${d.high.toFixed(2)}</span><span>L: $${d.low.toFixed(2)}</span><span>Vol: ${d.volume.toLocaleString()}</span>`;
+
+    // Charts
+    initCharts();
+
+    // Candles
+    const candles = data.candles.map(c => ({
+        time: parseTime(c.time),
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
+    }));
+    candleSeries.setData(candles);
+
+    // Volume
+    const volumes = data.candles.map(c => ({
+        time: parseTime(c.time),
+        value: c.volume,
+        color: c.close >= c.open ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)',
+    }));
+    volumeSeries.setData(volumes);
+
+    // Overlays
+    Object.values(overlaySeriesMap).forEach(s => {
+        try { mainChart.removeSeries(s); } catch(e) {}
+    });
+    overlaySeriesMap = {};
+
+    for (const [key, values] of Object.entries(data.overlays)) {
+        const lineData = values
+            .filter(v => v.value !== null)
+            .map(v => ({ time: parseTime(v.time), value: v.value }));
+        if (lineData.length < 2) continue;
+
+        const series = mainChart.addLineSeries({
+            color: OVERLAY_COLORS[key] || '#888',
+            lineWidth: key.startsWith('BB_') ? 1 : 1.5,
+            lineStyle: key.startsWith('BB_') ? 2 : 0,
+            crosshairMarkerVisible: false,
+            priceLineVisible: false,
+            lastValueVisible: false,
+        });
+        series.setData(lineData);
+        overlaySeriesMap[key] = series;
+    }
+
+    mainChart.timeScale().fitContent();
+
+    // RSI
+    if (data.sub_indicators.RSI) {
+        const rsiData = data.sub_indicators.RSI
+            .filter(v => v.value !== null)
+            .map(v => ({ time: parseTime(v.time), value: v.value }));
+        rsiSeries.setData(rsiData);
+        rsiChart.timeScale().fitContent();
+    }
+
+    // MACD
+    if (data.sub_indicators.MACD) {
+        const macdData = data.sub_indicators.MACD
+            .filter(v => v.value !== null)
+            .map(v => ({ time: parseTime(v.time), value: v.value }));
+        macdLineSeries.setData(macdData);
+
+        if (data.sub_indicators.MACD_Signal) {
+            const sigData = data.sub_indicators.MACD_Signal
+                .filter(v => v.value !== null)
+                .map(v => ({ time: parseTime(v.time), value: v.value }));
+            macdSignalSeries.setData(sigData);
+        }
+
+        if (data.sub_indicators.MACD_Hist) {
+            const histData = data.sub_indicators.MACD_Hist
+                .filter(v => v.value !== null)
+                .map(v => ({
+                    time: parseTime(v.time),
+                    value: v.value,
+                    color: v.value >= 0 ? 'rgba(34,197,94,0.5)' : 'rgba(239,68,68,0.5)',
+                }));
+            macdHistSeries.setData(histData);
+        }
+        macdChart.timeScale().fitContent();
+    }
+
+    // Decision card
+    renderDecision(data.decision);
+
+    // Patterns
+    renderPatterns(data.patterns, data.pattern_score);
+
+    // Indicator signals
+    renderSignals(data.indicator_signals);
+
+    // Key levels
+    renderLevels(data.key_levels);
+
+    // Volatility
+    renderVolatility(data.volatility);
+
+    // Reasoning
+    renderReasoning(data.decision.reasoning);
+}
+
+function renderDecision(dec) {
+    const cls = dec.action.replace(' ', '_');
+    const confColor = dec.action.includes('BUY') ? 'var(--green)' :
+                      dec.action.includes('SELL') ? 'var(--red)' : 'var(--yellow)';
+
+    document.getElementById('decision-card').innerHTML = `
+        <div class="decision-action ${cls}">${dec.action}</div>
+        <div class="confidence-bar">
+            <div class="confidence-fill" style="width: ${dec.confidence}%; background: ${confColor};"></div>
+        </div>
+        <div style="font-size: 11px; color: var(--text-dim); margin-top: 4px;">Confidence: ${dec.confidence.toFixed(0)}%</div>
+        <div class="decision-meta">
+            <div class="dm-item"><span class="dm-label">Entry</span><br><span class="dm-value">$${dec.entry_price}</span></div>
+            <div class="dm-item"><span class="dm-label">Stop Loss</span><br><span class="dm-value negative">$${dec.stop_loss}</span></div>
+            <div class="dm-item"><span class="dm-label">Target 1</span><br><span class="dm-value positive">$${dec.take_profit_1}</span></div>
+            <div class="dm-item"><span class="dm-label">Target 2</span><br><span class="dm-value positive">$${dec.take_profit_2}</span></div>
+            <div class="dm-item"><span class="dm-label">Risk/Reward</span><br><span class="dm-value">${dec.risk_reward}:1</span></div>
+        </div>
+    `;
+}
+
+function renderPatterns(patterns, score) {
+    const el = document.getElementById('patterns-list');
+    if (!patterns.length) {
+        el.innerHTML = '<div style="color: var(--text-dim); font-size: 12px; padding: 8px 0;">No patterns detected on latest candles</div>';
+        return;
+    }
+    el.innerHTML = patterns.map(p => `
+        <div class="pattern-item">
+            <span class="pattern-name">${p.name}</span>
+            <span class="strength-stars">${'★'.repeat(p.strength)}${'☆'.repeat(3 - p.strength)}</span>
+            <span class="signal-badge ${p.signal}">${p.signal}</span>
+        </div>
+        <div class="signal-desc">${p.description}</div>
+    `).join('') + `<div style="font-size: 11px; color: var(--text-dim); margin-top: 8px;">Net score: ${score > 0 ? '+' : ''}${score}</div>`;
+}
+
+function renderSignals(signals) {
+    const el = document.getElementById('signals-list');
+    el.innerHTML = Object.entries(signals).map(([name, s]) => `
+        <div class="signal-item">
+            <span class="signal-name">${name.replace('_', ' ')}</span>
+            <span class="signal-badge ${s.signal}">${s.signal.replace('_', ' ')}</span>
+        </div>
+        <div class="signal-desc">${s.description}</div>
+    `).join('');
+}
+
+function renderLevels(levels) {
+    const el = document.getElementById('levels-list');
+    el.innerHTML = levels.map(l => `
+        <div class="level-row">
+            <span class="level-label">${l.label}</span>
+            <span class="level-price">$${l.price.toFixed(2)}</span>
+            <span class="${l.distance_pct >= 0 ? 'positive' : 'negative'}">${l.distance_pct > 0 ? '+' : ''}${l.distance_pct.toFixed(2)}%</span>
+        </div>
+    `).join('');
+}
+
+function renderVolatility(vol) {
+    document.getElementById('volatility-info').innerHTML = `
+        <div class="volatility-row"><span class="level-label">ATR (14)</span><span>$${vol.atr} (${vol.atr_pct}%)</span></div>
+        <div class="volatility-row"><span class="level-label">BB Width</span><span>${vol.bb_width !== null ? vol.bb_width.toFixed(4) : '--'}</span></div>
+    `;
+}
+
+function renderReasoning(reasons) {
+    document.getElementById('reasoning-list').innerHTML =
+        reasons.map(r => `<li>${r}</li>`).join('');
+}
+
+// Initial load
+fetchData();
+
+// Auto-refresh every 60 seconds
+setInterval(fetchData, 60000);
+</script>
+</body>
+</html>
