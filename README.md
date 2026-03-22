@@ -1,2 +1,1 @@
 # Candlesticks-Pro
-# Candlesticks-Pro
